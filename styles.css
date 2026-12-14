@@ -1,0 +1,2861 @@
+/*
+ * Panel. View, container layouts and leaf widgets.
+ *
+ * Every colour, radius and size comes from Obsidian's theme variables, so a
+ * panel looks native in light and dark and follows whatever theme is installed.
+ * Nothing here is namespaced by theme class or hard-codes a colour.
+ */
+
+/* --- view --------------------------------------------------------------- */
+
+.panel-view {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	padding: 0;
+}
+
+.panel-shell {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.panel-shell__bar {
+	align-items: center;
+	border-bottom: 1px solid var(--background-modifier-border);
+	display: flex;
+	flex: 0 0 auto;
+	gap: 8px;
+	justify-content: space-between;
+	padding: 4px 10px 4px 20px;
+}
+
+.panel-shell__hint {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-shell__actions {
+	align-items: center;
+	display: flex;
+	gap: 4px;
+}
+
+button.panel-shell__toggle {
+	appearance: none;
+	background: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding: 3px 12px;
+}
+
+button.panel-shell__toggle:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.panel-shell__body {
+	display: flex;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.panel-shell__canvas {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: auto;
+}
+
+.panel-canvas {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 16px 20px 56px;
+}
+
+.panel-node {
+	min-width: 0;
+}
+
+/* --- containers --------------------------------------------------------- */
+
+.panel-stack {
+	display: flex;
+	min-width: 0;
+}
+
+.panel-stack--list {
+	flex-direction: column;
+}
+
+.panel-stack--column {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: stretch;
+}
+
+/* Equal shares by default, but wrap instead of squeezing once a column gets
+   unusable. A frame child gets its exact slice from `rowBasis` in
+   src/model/layout.ts (see the rule below); this is the fallback for anything
+   in a row that is not a frame.
+
+   `min(220px, 100%)` rather than a bare `220px`: a row narrower than one card
+   (a phone, a sidebar) would otherwise overflow sideways instead of letting
+   the single card fill it. */
+.panel-stack--column > * {
+	flex: 1 1 0;
+	min-width: min(220px, 100%);
+}
+
+/*
+ * The frame is the flex item in a row (see `NodeFrame`), not the node inside
+ * it, and `.panel-frame` sets `min-width: 0` so long text can be clipped.
+ * That rule is right everywhere else, but in a row it outranks the one above
+ * and lets every child shrink to a sliver: six cards were 39px wide on a
+ * 390px screen, each a column of one letter, when they should have wrapped.
+ * This selector is more specific, so the row keeps its floor.
+ */
+.panel-stack--column > .panel-frame {
+	/* `rowBasis` hands each child its slice as a custom property. A child may
+	   grow by half its slice to fill the line it lands on, and never further:
+	   that is enough for two children to fill a row of three, while a card that
+	   wraps onto a line of its own stays a card instead of becoming a banner
+	   across the whole panel. The phone block below replaces both, which it can
+	   only do because the slice arrives as a variable rather than inline. */
+	flex: 1 1 var(--panel-basis, 0);
+	max-width: calc(var(--panel-basis, 100%) * 1.5);
+	min-width: min(220px, 100%);
+}
+
+/* A count is a label, a number and a unit, a stat, not a card. Three of them
+   fit across a card that is a third of the page wide; three cards would wrap.
+   The floor above is for covers and paragraphs. */
+.panel-stack--column > .panel-frame:has(> .panel-count) {
+	/* A stat may grow: three of them in a 200px card are a stack of labels, and
+	   stretching each to the card is what reads as a column of numbers. */
+	flex: 1 1 var(--panel-basis, 0);
+	min-width: min(96px, 100%);
+}
+
+/* A cover card is a picture and a caption, and stays readable well under the
+   220px a chart or a calendar needs. Six of them across a 1400px panel are
+   about 215px each, so the taller floor was what pushed the sixth onto a line
+   of its own, which then looked like a banner next to the other five. */
+.panel-stack--column:has(> .panel-frame > .panel-card) > .panel-frame {
+	min-width: min(180px, 100%);
+}
+
+.panel-box {
+	background: var(--background-primary-alt);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 14px 16px;
+}
+
+/* Cards in a row end where the row ends. Three cards that stop at three
+   different heights read as three things that happen to sit next to each
+   other; the row is the unit the eye sees. The content stays at the top.
+   A short card keeps its empty space at the bottom, where it reads as room,
+   not as a gap in the middle. */
+.panel-stack--column > .panel-frame > .panel-box {
+	box-sizing: border-box;
+	height: 100%;
+}
+
+.panel-stack__title {
+	color: var(--text-normal);
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	margin-bottom: 10px;
+}
+
+.panel-empty {
+	border: 1px dashed var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	padding: 10px;
+	text-align: center;
+}
+
+/* --- tabs --------------------------------------------------------------- */
+
+.panel-tabs {
+	border-bottom: 1px solid var(--background-modifier-border);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin-bottom: 12px;
+}
+
+button.panel-tab {
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	height: auto;
+	padding: 5px 12px;
+}
+
+button.panel-tab:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+button.panel-tab.is-active {
+	background: var(--background-modifier-hover);
+	box-shadow: inset 0 -2px 0 var(--interactive-accent);
+	color: var(--text-normal);
+}
+
+.panel-tabpanel {
+	min-width: 0;
+}
+
+/* --- markdown ----------------------------------------------------------- */
+
+/* The container also carries Obsidian's `markdown-rendered` class, which is
+   what makes headings, lists, callouts and tables inherit theme typography.
+   These rules only undo the note-specific constraints that do not belong in a
+   panel cell. */
+.panel-markdown {
+	max-width: none;
+	min-width: 0;
+	/* A Dataview table with six columns is wider than a phone. Wrapping the
+	   text of a table cell is worse than letting the table scroll: the columns
+	   stop lining up and the numbers stop being comparable. */
+	overflow-x: auto;
+}
+
+.panel-markdown.is-empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-style: italic;
+}
+
+.panel-markdown--center {
+	text-align: center;
+}
+
+.panel-markdown--right {
+	text-align: right;
+}
+
+.panel-markdown > :first-child {
+	margin-top: 0;
+}
+
+.panel-markdown > :last-child {
+	margin-bottom: 0;
+}
+
+.panel-markdown img {
+	max-width: 100%;
+}
+
+/* --- card --------------------------------------------------------------- */
+
+.panel-card {
+	background: var(--background-primary-alt);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	display: flex;
+	gap: 12px;
+	overflow: hidden;
+	position: relative;
+}
+
+.panel-card.is-clickable {
+	cursor: pointer;
+	transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.panel-card.is-clickable:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--interactive-accent);
+}
+
+.panel-card--top,
+.panel-card--background {
+	flex-direction: column;
+}
+
+.panel-card__cover {
+	background: var(--background-secondary);
+	flex: 0 0 auto;
+	width: 96px;
+}
+
+.panel-card--top .panel-card__cover {
+	height: 120px;
+	width: 100%;
+}
+
+.panel-card__cover img {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+.panel-card__background {
+	background-position: center;
+	background-size: cover;
+	inset: 0;
+	opacity: 0.18;
+	position: absolute;
+}
+
+.panel-card__body {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 12px 14px;
+	position: relative;
+}
+
+.panel-card__heading {
+	align-items: center;
+	display: flex;
+	gap: 6px;
+}
+
+.panel-card__heading .panel-icon {
+	color: var(--text-muted);
+	flex: 0 0 auto;
+}
+
+.panel-card__heading .panel-icon,
+.panel-card__heading .panel-icon svg {
+	height: 18px;
+	width: 18px;
+}
+
+.panel-card__title {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.panel-card__description {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-top: 4px;
+	white-space: pre-wrap;
+}
+
+/* --- clock -------------------------------------------------------------- */
+
+.panel-clock {
+	align-items: center;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.panel-clock__dial {
+	height: auto;
+	max-width: 100%;
+}
+
+.panel-clock__face {
+	fill: var(--background-primary-alt);
+	stroke: var(--background-modifier-border);
+	stroke-width: 1;
+}
+
+.panel-clock__tick {
+	stroke: var(--text-faint);
+	stroke-linecap: round;
+	stroke-width: 1.6;
+}
+
+.panel-clock__numeral {
+	fill: var(--text-muted);
+	font-size: 9px;
+	font-weight: 500;
+}
+
+.panel-clock__hand {
+	stroke: var(--text-normal);
+	stroke-linecap: round;
+}
+
+.panel-clock__hand--hour {
+	stroke-width: 3.4;
+}
+
+.panel-clock__hand--minute {
+	stroke-width: 2.4;
+}
+
+.panel-clock__hand--second {
+	stroke: var(--interactive-accent);
+	stroke-width: 1.1;
+}
+
+.panel-clock__pin {
+	fill: var(--interactive-accent);
+}
+
+.panel-clock__digital {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+}
+
+/* --- time --------------------------------------------------------------- */
+
+.panel-time {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	position: relative;
+}
+
+/* An optional picture behind the time. The wash is a sibling of the text
+   rather than part of the background, so it also covers an image that failed
+   to load, the same arrangement the hero uses. */
+.panel-time.has-background {
+	background-position: center;
+	background-size: cover;
+	border-radius: var(--radius-m);
+	overflow: hidden;
+	padding: 18px 20px;
+}
+
+.panel-time__dim {
+	inset: 0;
+	position: absolute;
+}
+
+.panel-time__body {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	position: relative;
+}
+
+.panel-time__clock {
+	color: var(--text-normal);
+	font-size: 2.4em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	line-height: 1.1;
+}
+
+.panel-time__date {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.panel-time__lunar {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* On a picture the theme's text colours are guesses; these are the hero's. */
+.panel-time.has-background .panel-time__clock {
+	color: #f4f7fb;
+}
+
+.panel-time.has-background .panel-time__date {
+	color: rgba(244, 247, 251, 0.82);
+}
+
+.panel-time.has-background .panel-time__lunar {
+	color: rgba(244, 247, 251, 0.68);
+}
+
+/* --- date progress ------------------------------------------------------ */
+
+.panel-progress {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.panel-progress__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-progress__percent {
+	color: var(--text-normal);
+	font-size: 1.6em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.panel-progress__bar {
+	background: var(--background-modifier-border);
+	border-radius: 999px;
+	height: 8px;
+	overflow: hidden;
+}
+
+.panel-progress__fillBar {
+	background: var(--interactive-accent);
+	border-radius: 999px;
+	height: 100%;
+	transition: width 0.3s ease;
+}
+
+.panel-progress__remaining {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-progress__ring {
+	align-items: center;
+	display: flex;
+	justify-content: center;
+	position: relative;
+}
+
+.panel-progress__track {
+	fill: none;
+	stroke: var(--background-modifier-border);
+	stroke-width: 9;
+}
+
+.panel-progress__fill {
+	fill: none;
+	stroke: var(--interactive-accent);
+	stroke-linecap: round;
+	stroke-width: 9;
+}
+
+.panel-progress__ringLabel {
+	color: var(--text-normal);
+	font-size: 1.3em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	position: absolute;
+}
+
+/* --- count -------------------------------------------------------------- */
+
+.panel-count {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.panel-count__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-count__value {
+	color: var(--text-normal);
+	font-size: 2.2em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	line-height: 1.1;
+}
+
+.panel-count__label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* --- countdown ---------------------------------------------------------- */
+
+.panel-countdown {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.panel-countdown__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-countdown__row {
+	align-items: baseline;
+	display: flex;
+	gap: 6px;
+}
+
+.panel-countdown__caption {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.panel-countdown__value {
+	color: var(--text-normal);
+	font-size: 2.2em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	line-height: 1.1;
+}
+
+.panel-countdown__unit {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+/* A deadline that has gone by is worth noticing, without shouting. */
+.panel-countdown.is-expired .panel-countdown__value {
+	color: var(--text-faint);
+}
+
+.panel-countdown__target,
+.panel-countdown__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* --- quote -------------------------------------------------------------- */
+
+.panel-quote {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.panel-quote__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-quote__text {
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	line-height: 1.7;
+}
+
+/* The quotation marks are decoration, so they live here rather than in the
+   text: the note itself must not gain characters the widget added. */
+.panel-quote__text::before {
+	content: "「";
+	color: var(--text-faint);
+}
+
+.panel-quote__text::after {
+	content: "」";
+	color: var(--text-faint);
+}
+
+button.panel-quote__source {
+	appearance: none;
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: var(--text-faint);
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+	overflow: hidden;
+	padding: 0;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+button.panel-quote__source:hover {
+	color: var(--text-muted);
+	text-decoration: underline;
+}
+
+.panel-quote__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* --- button ------------------------------------------------------------- */
+
+.panel-button {
+	display: flex;
+}
+
+.panel-button.is-full {
+	width: 100%;
+}
+
+/* Obsidian styles bare `button` heavily; every one of these resets a rule that
+   would otherwise make a panel button look like a toolbar control. */
+button.panel-button__el {
+	align-items: center;
+	appearance: none;
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: inline-flex;
+	font-size: var(--font-ui-small);
+	gap: 6px;
+	height: auto;
+	justify-content: center;
+	padding: 6px 14px;
+}
+
+button.panel-button__el .panel-icon,
+button.panel-button__el .panel-icon svg {
+	height: 16px;
+	width: 16px;
+}
+
+button.panel-button__el:hover {
+	background: var(--background-modifier-active-hover);
+}
+
+.panel-button.is-full button.panel-button__el {
+	width: 100%;
+}
+
+button.panel-button__el.is-primary {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+button.panel-button__el.is-primary:hover {
+	background: var(--interactive-accent-hover);
+}
+
+button.panel-button__el.is-danger {
+	background: var(--background-modifier-error);
+	border-color: var(--background-modifier-error);
+	color: var(--text-on-accent);
+}
+
+/* A button with no target is inert rather than broken. It stays legible, but
+   stops advertising itself as something that will do something. */
+button.panel-button__el.is-inert {
+	cursor: default;
+	opacity: 0.75;
+}
+
+/* --- hero --------------------------------------------------------------- */
+
+.panel-hero {
+	background-color: var(--background-secondary);
+	background-position: center;
+	background-size: cover;
+	border-radius: var(--radius-m);
+	display: flex;
+	overflow: hidden;
+	position: relative;
+}
+
+.panel-hero__dim {
+	inset: 0;
+	position: absolute;
+}
+
+.panel-hero__body {
+	align-items: center;
+	color: #f4f7fb;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 4px;
+	justify-content: center;
+	padding: 24px;
+	/* Above the wash, which is positioned and would otherwise cover it. */
+	position: relative;
+	text-align: center;
+}
+
+.panel-hero__title {
+	font-size: var(--font-ui-small);
+	letter-spacing: 0.22em;
+	opacity: 0.82;
+}
+
+.panel-hero__clock {
+	font-size: 3.4em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	line-height: 1.05;
+}
+
+.panel-hero__date {
+	font-size: var(--font-ui-medium);
+	opacity: 0.86;
+}
+
+.panel-hero__lunar {
+	font-size: var(--font-ui-small);
+	letter-spacing: 0.08em;
+	opacity: 0.72;
+}
+
+.panel-hero__subtitle {
+	font-size: var(--font-ui-small);
+	opacity: 0.7;
+}
+
+/* --- profile ------------------------------------------------------------ */
+
+.panel-profile {
+	align-items: center;
+	display: flex;
+	gap: 14px;
+}
+
+.panel-profile__avatar {
+	border-radius: var(--radius-m);
+	flex: 0 0 auto;
+	height: 56px;
+	object-fit: cover;
+	width: 56px;
+}
+
+.panel-profile__avatar.is-empty {
+	background: var(--background-modifier-border);
+}
+
+.panel-profile__text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.panel-profile__name {
+	color: var(--text-normal);
+	font-size: 1.3em;
+	font-weight: 600;
+}
+
+.panel-profile__description {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.panel-profile__days {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+/* --- chart -------------------------------------------------------------- */
+
+.panel-chart {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	/* Slice colours, taken from the theme's own palette so a slice stays legible
+	   in light and dark without the chart knowing which one it is in. The
+	   fallbacks are for a theme that has dropped these. */
+	--panel-slice-1: var(--color-blue, #086ddd);
+	--panel-slice-2: var(--color-orange, #ec7500);
+	--panel-slice-3: var(--color-green, #08b94e);
+	--panel-slice-4: var(--color-purple, #7852ee);
+	--panel-slice-5: var(--color-pink, #d53984);
+	--panel-slice-6: var(--color-cyan, #00bfbc);
+	--panel-slice-7: var(--color-yellow, #e0ac00);
+	--panel-slice-8: var(--color-red, #e93147);
+}
+
+.panel-chart__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-chart__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+}
+
+.panel-chart__bars {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.panel-chart__row {
+	align-items: center;
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	gap: 8px;
+}
+
+.panel-chart__label {
+	color: var(--text-muted);
+	flex: 0 0 9em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel-chart__track {
+	background: var(--background-modifier-border);
+	border-radius: 4px;
+	flex: 1 1 auto;
+	height: 8px;
+	overflow: hidden;
+}
+
+.panel-chart__fill {
+	background: var(--interactive-accent);
+	border-radius: 4px;
+	display: block;
+	height: 100%;
+	min-width: 2px;
+	width: 100%;
+}
+
+.panel-chart__value {
+	color: var(--text-normal);
+	flex: 0 0 2.5em;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.panel-chart__columns {
+	align-items: flex-end;
+	display: flex;
+	gap: 6px;
+	height: 160px;
+}
+
+.panel-chart__column {
+	align-items: center;
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: 4px;
+	height: 100%;
+	min-width: 0;
+}
+
+.panel-chart__columnValue {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.panel-chart__columnTrack {
+	background: var(--background-modifier-border);
+	border-radius: 4px;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-height: 0;
+	overflow: hidden;
+	width: 100%;
+}
+
+.panel-chart__columnLabel {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* --- chart: line -------------------------------------------------------- */
+
+.panel-chart__line {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	/* Room for the value label above the highest dot. */
+	padding-top: 14px;
+}
+
+.panel-chart__plot {
+	height: 150px;
+	position: relative;
+}
+
+/* Stretched to the box (`preserveAspectRatio="none"`), which is why the stroke
+   is non-scaling. Otherwise the line would be thin one way and fat the other. */
+.panel-chart__lineSvg {
+	height: 100%;
+	left: 0;
+	position: absolute;
+	top: 0;
+	width: 100%;
+}
+
+.panel-chart__baseline {
+	stroke: var(--background-modifier-border);
+}
+
+.panel-chart__polyline {
+	fill: none;
+	stroke-linejoin: round;
+	stroke-width: 2;
+}
+
+/* Drawn over the stretched SVG rather than inside it: a circle in there would
+   come out an ellipse, and a plain element can carry a tooltip. */
+.panel-chart__dot {
+	background: var(--background-primary);
+	border: 2px solid var(--interactive-accent);
+	border-radius: 50%;
+	height: 8px;
+	position: absolute;
+	transform: translate(-50%, -50%);
+	width: 8px;
+}
+
+.panel-chart__dotValue {
+	bottom: 100%;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	left: 50%;
+	margin-bottom: 1px;
+	position: absolute;
+	transform: translateX(-50%);
+	white-space: nowrap;
+}
+
+.panel-chart__lineLabels {
+	display: flex;
+}
+
+.panel-chart__lineLabel {
+	color: var(--text-faint);
+	flex: 1 1 0;
+	font-size: var(--font-ui-smaller);
+	min-width: 0;
+	overflow: hidden;
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* --- chart: pie --------------------------------------------------------- */
+
+.panel-chart__pie {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+}
+
+.panel-chart__donut {
+	flex: 0 0 auto;
+	height: 132px;
+	position: relative;
+	width: 132px;
+}
+
+.panel-chart__donut svg {
+	height: 100%;
+	width: 100%;
+}
+
+/* Segments of one circle: each slice is a dash as long as its share, with the
+   gap set to the whole circumference so only that one dash shows. */
+.panel-chart__slice {
+	fill: none;
+	stroke-width: 16;
+}
+
+.panel-chart__donutTotal {
+	color: var(--text-normal);
+	font-size: var(--font-ui-medium);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	left: 50%;
+	position: absolute;
+	top: 50%;
+	transform: translate(-50%, -50%);
+}
+
+/* A ring of eight colours cannot say what it means, so the legend does: the
+   name and the value of each slice. */
+.panel-chart__legend {
+	display: flex;
+	flex: 1 1 140px;
+	flex-direction: column;
+	gap: 3px;
+	list-style: none;
+	margin: 0;
+	min-width: 0;
+	padding: 0;
+}
+
+.panel-chart__legendItem {
+	align-items: center;
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	gap: 6px;
+	min-width: 0;
+}
+
+.panel-chart__swatch {
+	border-radius: 2px;
+	flex: 0 0 auto;
+	height: 10px;
+	width: 10px;
+}
+
+.panel-chart__legendLabel {
+	color: var(--text-muted);
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel-chart__legendValue {
+	color: var(--text-normal);
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+
+/* --- calendar ----------------------------------------------------------- */
+
+.panel-calendar {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	/* A calendar given a width (`maxWidth`) is centred in its column rather than
+	   left in the corner; with no width the block fills the column and these
+	   margins resolve to nothing. */
+	margin-inline: auto;
+	max-width: 100%;
+}
+
+/* A calendar given a height splits it between the weeks: the days stop sitting
+   at their 40px cap on top of the card and grow into the space instead. */
+.panel-calendar.is-sized .panel-calendar__grid {
+	container-type: inline-size;
+	flex: 1 1 auto;
+	grid-auto-rows: minmax(0, 1fr);
+	min-height: 0;
+}
+
+/* Height from the row, width from the aspect ratio, but never wider than the
+   column, or a tall block would turn every day into a bar. `cqw` is the grid's
+   own width, so one column is that minus the six 2px gaps, over seven. */
+.panel-calendar.is-sized .panel-calendar__day {
+	height: 100%;
+	max-height: calc((100cqw - 12px) / 7);
+	max-width: 100%;
+	width: auto;
+}
+
+.panel-calendar__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-calendar__head {
+	align-items: center;
+	display: flex;
+	gap: 4px;
+}
+
+/* Obsidian gives a bare `button` a background, a border, a shadow and a fixed
+   height. A month arrow is none of those things. */
+button.panel-calendar__nav,
+button.panel-calendar__month {
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	height: auto;
+	line-height: 1.4;
+	margin: 0;
+	padding: 2px 6px;
+}
+
+button.panel-calendar__nav {
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-medium);
+}
+
+button.panel-calendar__month {
+	border-radius: var(--radius-s);
+	flex: 1 1 auto;
+	font-weight: 600;
+}
+
+button.panel-calendar__nav:hover,
+button.panel-calendar__month.is-away:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+/* On the month you are already in the label does nothing, so it must not
+   invite a click. */
+button.panel-calendar__month:not(.is-away) {
+	cursor: default;
+}
+
+.panel-calendar__weekdays,
+.panel-calendar__grid {
+	display: grid;
+	gap: 2px;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.panel-calendar__weekday {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+}
+
+/* Square days, capped and centred in their column: a wide card should not
+   stretch a day into a bar. */
+.panel-calendar__day {
+	align-items: center;
+	aspect-ratio: 1;
+	border-radius: var(--radius-s);
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	justify-content: center;
+	justify-self: center;
+	max-width: 40px;
+	width: 100%;
+}
+
+span.panel-calendar__day {
+	color: var(--text-faint);
+}
+
+/* A day with its lunar date underneath: the cell becomes a column, and the
+   lunar line stays small enough that `廿七` still fits inside a 40px cell. */
+.panel-calendar__day.has-lunar {
+	flex-direction: column;
+	line-height: 1.15;
+}
+
+.panel-calendar__lunar {
+	color: var(--text-faint);
+	font-size: 8px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+
+/* Only a day that leads somewhere is a button; the rest are spans. */
+button.panel-calendar__day {
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	height: auto;
+	margin: 0;
+	padding: 0;
+}
+
+.panel-calendar__day.is-marked {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+button.panel-calendar__day.is-marked:hover {
+	background: var(--background-modifier-border);
+}
+
+/* A day with no note is a button too once creating is on, but it must not look
+   like a day that already has something: the solid fill stays `is-marked`, and
+   this one only answers on hover. A ring on every empty day of the month would
+   be a grid of noise. */
+button.panel-calendar__day.is-creatable:hover {
+	background: var(--background-modifier-hover);
+	box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+
+/* The ring outranks the mark, so today is visible even on a day with no note
+   yet, which is the day you are most likely to be writing one. */
+.panel-calendar__day.is-today {
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+	color: var(--interactive-accent);
+}
+
+/* …and it outranks the hover hint above too, which would otherwise repaint
+   today's ring in the border colour. */
+button.panel-calendar__day.is-creatable.is-today:hover {
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.panel-calendar__count {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+}
+
+/* --- heatmap ------------------------------------------------------------ */
+
+/*
+ * A year of days as squares.
+ *
+ * The cells are a CSS grid laid out by *column*: seven rows, one column per
+ * week, so day n lands in its weekday row without the renderer doing any
+ * arithmetic. The square size is `--panel-heat-cell`; nothing here depends on a
+ * pixel count in the markup beyond the number of columns.
+ */
+.panel-heatmap {
+	--panel-heat-cell: 11px;
+	--panel-heat-label: 16px;
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.panel-heatmap__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/*
+ * The squares and the labels around them, placed in one grid:
+ *
+ *     (months over column 2)
+ *     (rows in column 1) (cells in column 2)
+ *     .                  (legend in column 2)
+ *
+ * The weekday labels share their grid row with the cells, so they line up with
+ * the seven rows underneath whatever height those turn out to have. Aligning
+ * them by hand, a row of labels with its own seven tracks, needs the labels'
+ * block to start where the cells' block starts, and the month labels above the
+ * cells push it down.
+ *
+ * Centred as a block, labels included: the squares stop growing at 11px, so a
+ * card wider than a year of them has a gutter to spend, and spending it on one
+ * side only would leave the labels stranded from the grid they belong to.
+ */
+.panel-heatmap__grid {
+	/*
+	 * The square size comes from the width this grid is given rather than from
+	 * the window: a card in a row is only as wide as its share, and a phone is
+	 * narrower than either. `--panel-heat-columns` is how many weeks there are,
+	 * set inline by the renderer, since a stylesheet cannot count children.
+	 *
+	 * It shrinks rather than stopping at 11px, so a full year in a narrow card
+	 * gets smaller squares instead of being cut off at the right, which is
+	 * where the newest weeks are. The floor keeps it from reaching zero when a
+	 * range is longer than any card could hold.
+	 */
+	--panel-heat-cell: clamp(
+		4px,
+		calc(
+			(100cqw - var(--panel-heat-label) - 6px - (var(--panel-heat-columns) - 1) * 2px) /
+				var(--panel-heat-columns)
+		),
+		11px
+	);
+	display: grid;
+	gap: 4px 6px;
+	grid-template-columns: var(--panel-heat-label) auto;
+	justify-content: center;
+	min-width: 0;
+}
+
+/* Both this and the cells declare every column, so the two line up even when
+   the last month's label is well before the last week. */
+.panel-heatmap__months {
+	color: var(--text-faint);
+	display: grid;
+	font-size: var(--font-ui-smaller);
+	gap: 2px;
+	grid-column: 2;
+	grid-row: 1;
+	grid-template-columns: repeat(var(--panel-heat-columns), var(--panel-heat-cell));
+	line-height: 1.2;
+}
+
+/* A label can be wider than the one column it sits over; it overflows to the
+   right, which is where the month it names continues. */
+.panel-heatmap__month {
+	white-space: nowrap;
+}
+
+/* Three labels of the seven rows, in the same tracks the cells use. */
+.panel-heatmap__rows {
+	color: var(--text-faint);
+	display: grid;
+	font-size: var(--font-ui-smaller);
+	gap: 2px;
+	grid-column: 1;
+	grid-row: 2;
+	grid-template-rows: repeat(7, var(--panel-heat-cell));
+	line-height: var(--panel-heat-cell);
+	text-align: right;
+}
+
+/* The cells run down a column and wrap into the next: `grid-auto-flow: column`
+   with seven explicit rows is what makes the seventh day start a new week. */
+.panel-heatmap__cells {
+	display: grid;
+	gap: 2px;
+	grid-auto-flow: column;
+	grid-column: 2;
+	grid-row: 2;
+	grid-template-columns: repeat(var(--panel-heat-columns), var(--panel-heat-cell));
+	grid-template-rows: repeat(7, var(--panel-heat-cell));
+	min-width: 0;
+}
+
+.panel-heatmap__cell {
+	background: var(--background-modifier-border);
+	border-radius: 2px;
+	display: block;
+}
+
+.panel-heatmap__cell.is-legend {
+	height: var(--panel-heat-cell);
+	width: var(--panel-heat-cell);
+}
+
+/* Four steps of one colour rather than four colours: the grid reads as a
+   quantity, and a rainbow would read as categories. `color-mix` keeps the
+   steps correct in a light and a dark theme from one accent. */
+.panel-heatmap__cell.is-level-1 {
+	background: color-mix(in srgb, var(--interactive-accent) 28%, var(--background-secondary));
+}
+
+.panel-heatmap__cell.is-level-2 {
+	background: color-mix(in srgb, var(--interactive-accent) 52%, var(--background-secondary));
+}
+
+.panel-heatmap__cell.is-level-3 {
+	background: color-mix(in srgb, var(--interactive-accent) 76%, var(--background-secondary));
+}
+
+.panel-heatmap__cell.is-level-4 {
+	background: var(--interactive-accent);
+}
+
+.panel-heatmap__legend {
+	align-items: center;
+	color: var(--text-faint);
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	gap: 3px;
+	grid-column: 2;
+	grid-row: 3;
+	justify-content: center;
+}
+
+.panel-heatmap__summary {
+	color: var(--text-faint);
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	gap: 10px;
+	justify-content: space-between;
+}
+
+.panel-heatmap__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+}
+
+/* --- notes -------------------------------------------------------------- */
+
+.panel-notes {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+}
+
+.panel-notes__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-notes__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-notes__gallery {
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+/* Bare `button`s again: every rule here resets something Obsidian's own button
+   style would otherwise add to a tile. */
+button.panel-notes__card {
+	height: auto;
+	appearance: none;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	justify-content: flex-start;
+	/* A gallery without a cover is still a gallery: the tiles need to read as
+	   cards rather than as a row of tags. */
+	min-height: 64px;
+	min-width: 0;
+	overflow: hidden;
+	padding: 8px;
+	text-align: left;
+}
+
+button.panel-notes__card.is-clickable {
+	cursor: pointer;
+}
+
+button.panel-notes__card.is-clickable:hover {
+	border-color: var(--interactive-accent);
+}
+
+.panel-notes__cover {
+	aspect-ratio: 16 / 9;
+	background-color: var(--background-modifier-hover);
+	background-position: center;
+	background-size: cover;
+	border-radius: var(--radius-s);
+	display: block;
+	width: 100%;
+}
+
+.panel-notes__name {
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel-notes__desc {
+	color: var(--text-muted);
+	display: -webkit-box;
+	font-size: var(--font-ui-smaller);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.panel-notes__list {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+button.panel-notes__row {
+	height: auto;
+	align-items: baseline;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	min-width: 0;
+	padding: 4px 6px;
+	text-align: left;
+}
+
+button.panel-notes__row.is-clickable {
+	cursor: pointer;
+}
+
+button.panel-notes__row.is-clickable:hover {
+	background: var(--background-modifier-hover);
+}
+
+/*
+ * Name first, folder and date after it.
+ *
+ * The meta never shrank and the name had `flex: 0 1 auto`, so a deep path,
+ * which is most of them in a large vault, took the whole row and left the title
+ * as three characters and an ellipsis. Inverting that: the title gets the room
+ * and the meta is what gives way.
+ */
+.panel-notes__row .panel-notes__name {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.panel-notes__meta {
+	color: var(--text-faint);
+	flex: 0 1 auto;
+	font-size: var(--font-ui-smaller);
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* --- timeline ----------------------------------------------------------- */
+
+.panel-timeline {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.panel-timeline__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-timeline__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-timeline__list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	list-style: none;
+	margin: 0;
+	padding: 0 0 0 2px;
+	position: relative;
+}
+
+/* The line behind the dots. */
+.panel-timeline__list::before {
+	background: var(--background-modifier-border);
+	bottom: 7px;
+	content: "";
+	left: 7px;
+	position: absolute;
+	top: 7px;
+	width: 1px;
+}
+
+.panel-timeline__item {
+	align-items: baseline;
+	display: flex;
+	gap: 10px;
+	min-width: 0;
+	padding-left: 22px;
+	position: relative;
+}
+
+.panel-timeline__dot {
+	background: var(--background-primary);
+	border: 2px solid var(--interactive-accent);
+	border-radius: 50%;
+	box-sizing: border-box;
+	height: 11px;
+	left: 2px;
+	position: absolute;
+	top: 0.35em;
+	width: 11px;
+}
+
+.panel-timeline__date {
+	color: var(--text-faint);
+	flex: 0 0 auto;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+button.panel-timeline__link {
+	height: auto;
+	appearance: none;
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	min-width: 0;
+	overflow: hidden;
+	padding: 0;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+button.panel-timeline__link.is-clickable {
+	cursor: pointer;
+}
+
+button.panel-timeline__link.is-clickable:hover {
+	color: var(--interactive-accent);
+	text-decoration: underline;
+}
+
+/* --- attachments -------------------------------------------------------- */
+
+.panel-attachments {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.panel-attachments__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-attachments__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-attachments__grid {
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+button.panel-attachments__item {
+	height: auto;
+	align-items: stretch;
+	appearance: none;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	justify-content: flex-start;
+	min-width: 0;
+	overflow: hidden;
+	padding: 6px;
+	text-align: left;
+}
+
+button.panel-attachments__item.is-clickable {
+	cursor: pointer;
+}
+
+button.panel-attachments__item.is-clickable:hover {
+	border-color: var(--interactive-accent);
+}
+
+.panel-attachments__thumb {
+	aspect-ratio: 1;
+	border-radius: var(--radius-s);
+	display: block;
+	object-fit: cover;
+	width: 100%;
+}
+
+.panel-attachments__badge {
+	align-items: center;
+	aspect-ratio: 1;
+	background: var(--background-modifier-hover);
+	border-radius: var(--radius-s);
+	color: var(--text-muted);
+	display: flex;
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	justify-content: center;
+	letter-spacing: 0.04em;
+}
+
+.panel-attachments__name {
+	font-size: var(--font-ui-smaller);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel-attachments__count {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* --- reference ---------------------------------------------------------- */
+
+.panel-reference {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.panel-reference__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-reference__hint {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* The canvas inside carries the page's own padding; a reference sits mid-page,
+   and two paddings in a row read as an indent, not as a nested panel. */
+.panel-reference__body > .panel-canvas {
+	gap: 12px;
+	padding: 0;
+}
+
+/* --- checkin ------------------------------------------------------------ */
+
+.panel-checkin {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.panel-checkin__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-checkin__summary {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-checkin__tasks {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.panel-checkin__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+button.panel-checkin__task {
+	height: auto;
+	align-items: center;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: flex;
+	font-size: var(--font-ui-small);
+	gap: 8px;
+	justify-content: flex-start;
+	padding: 4px 6px;
+	text-align: left;
+}
+
+button.panel-checkin__task:hover {
+	background: var(--background-modifier-hover);
+}
+
+.panel-checkin__box {
+	border: 1.5px solid var(--background-modifier-border-hover);
+	border-radius: 4px;
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	height: 16px;
+	position: relative;
+	width: 16px;
+}
+
+button.panel-checkin__task.is-done .panel-checkin__box {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+}
+
+button.panel-checkin__task.is-done .panel-checkin__box::after {
+	border: solid var(--text-on-accent);
+	border-width: 0 2px 2px 0;
+	content: "";
+	height: 8px;
+	left: 5px;
+	position: absolute;
+	top: 1px;
+	transform: rotate(45deg);
+	width: 4px;
+}
+
+button.panel-checkin__task.is-done .panel-checkin__name {
+	color: var(--text-faint);
+	text-decoration: line-through;
+}
+
+/* --- form --------------------------------------------------------------- */
+
+.panel-form {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.panel-form__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-form__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-form__field {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.panel-form__label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-form__control {
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	padding: 5px 8px;
+	width: 100%;
+}
+
+.panel-form__control:focus {
+	border-color: var(--interactive-accent);
+	box-shadow: none;
+	outline: none;
+}
+
+textarea.panel-form__control {
+	min-height: 4.5em;
+	resize: vertical;
+}
+
+input[type="checkbox"].panel-form__control {
+	height: 16px;
+	width: 16px;
+}
+
+button.panel-form__submit {
+	height: auto;
+	align-self: flex-start;
+	appearance: none;
+	background: var(--interactive-accent);
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-on-accent);
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	padding: 6px 16px;
+}
+
+button.panel-form__submit:hover {
+	background: var(--interactive-accent-hover);
+}
+
+button.panel-form__submit:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+/* --- todo --------------------------------------------------------------- */
+
+.panel-todo {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+/* The count follows the title rather than sitting at the far end of the card:
+   the same node is used in a 300px card and at full leaf width, and a number
+   1400px away from its label is not a pair. */
+.panel-todo__head {
+	align-items: baseline;
+	display: flex;
+	gap: 8px;
+	justify-content: flex-start;
+}
+
+.panel-todo__title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel-todo__count {
+	color: var(--text-faint);
+	flex: 0 0 auto;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.panel-todo__tasks {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+/* The row is a button because the whole row is the target; `appearance` and the
+   three resets are what stop Obsidian's own button styling from painting a
+   filled pill around every task. */
+button.panel-todo__task {
+	height: auto;
+	align-items: flex-start;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: flex;
+	font-size: var(--font-ui-small);
+	gap: 8px;
+	justify-content: flex-start;
+	padding: 4px 6px;
+	text-align: left;
+	width: 100%;
+}
+
+button.panel-todo__task:hover {
+	background: var(--background-modifier-hover);
+}
+
+/* The box sits on the first line of a task that wraps; aligning it to the top
+   rather than the centre is what keeps it beside the text it ticks. */
+.panel-todo__box {
+	border: 1.5px solid var(--background-modifier-border-hover);
+	border-radius: 4px;
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	height: 16px;
+	margin-top: 2px;
+	position: relative;
+	width: 16px;
+}
+
+button.panel-todo__task.is-done .panel-todo__box {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+}
+
+button.panel-todo__task.is-done .panel-todo__box::after {
+	border: solid var(--text-on-accent);
+	border-width: 0 2px 2px 0;
+	content: "";
+	height: 8px;
+	left: 5px;
+	position: absolute;
+	top: 1px;
+	transform: rotate(45deg);
+	width: 4px;
+}
+
+.panel-todo__name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+button.panel-todo__task.is-done .panel-todo__name {
+	color: var(--text-faint);
+	text-decoration: line-through;
+}
+
+/* Only drawn when the scope is more than one note. Otherwise the card's own
+   title already says where the tasks come from. */
+.panel-todo__where {
+	color: var(--text-faint);
+	flex: 0 0 auto;
+	font-size: var(--font-ui-smaller);
+	max-width: 38%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Indented to the text column, so "还有 N 条" reads as the list's tail. */
+.panel-todo__more {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	padding-left: 30px;
+}
+
+.panel-todo__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+button.panel-todo__add {
+	height: auto;
+	align-self: flex-start;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-faint);
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+	padding: 3px 6px;
+}
+
+button.panel-todo__add:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.panel-todo__input {
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	padding: 5px 8px;
+	width: 100%;
+}
+
+.panel-todo__input:focus {
+	border-color: var(--interactive-accent);
+	box-shadow: none;
+	outline: none;
+}
+
+/* --- editor: node frame ------------------------------------------------- */
+
+.panel-frame {
+	min-width: 0;
+	position: relative;
+}
+
+/* --- appearance (the inspector's 外观 group) ---------------------------- */
+
+/*
+ * Drawn on the frame, which hugs the node exactly. That is what lets one set
+ * of controls serve a component with its own box (a card, a stacked container)
+ * and one without (a chart, a calendar). See model/appearance.ts.
+ */
+.panel-frame--border {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+}
+
+/* A box or a card already draws its own line; keeping both puts a second one a
+   pixel inside the first. "隐藏" takes it away for the same reason. */
+.panel-frame--border > .panel-box,
+.panel-frame--border > .panel-card,
+.panel-frame--borderless > .panel-box,
+.panel-frame--borderless > .panel-card {
+	border-color: transparent;
+}
+
+.panel-frame--shadow {
+	border-radius: var(--radius-m);
+	/* The theme's own small elevation, so a shadow here looks like the shadows
+	   Obsidian draws everywhere else instead of a colour picked in this file. */
+	box-shadow: var(
+		--shadow-s,
+		0 1px 2px rgba(0, 0, 0, 0.06),
+		0 6px 18px rgba(0, 0, 0, 0.08)
+	);
+}
+
+/* The cap goes on the node, not the frame: the frame also holds the hover
+   toolbar, and scrolling the toolbar out of reach would be a way to lose the
+   delete button. */
+.panel-frame--scroll > :not(.panel-frame__toolbar) {
+	max-height: var(--panel-max-height);
+	overflow: auto;
+}
+
+/* Titles are named `<type>__title`. The frame hands down the alignment the
+   inspector set and nothing else touches it. A component nobody has given one
+   keeps its own. */
+.panel-frame [class$="__title"] {
+	text-align: var(--panel-title-align, inherit);
+}
+
+.panel-frame.is-editable {
+	border-radius: var(--radius-s);
+	outline: 1px dashed transparent;
+	outline-offset: 3px;
+	transition: outline-color 0.12s ease;
+}
+
+.panel-frame.is-editable:hover {
+	outline-color: var(--background-modifier-border-hover);
+}
+
+.panel-frame.is-editable.is-selected {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 3px;
+}
+
+.panel-frame.is-editable.is-drop-inside {
+	outline: 2px dashed var(--interactive-accent);
+	outline-offset: 3px;
+}
+
+/* The drop indicator is drawn on the edge the node would be inserted at, and
+   the axis follows the parent's layout rather than this node's own shape. */
+.panel-frame.is-drop-before::before,
+.panel-frame.is-drop-after::after {
+	background: var(--interactive-accent);
+	border-radius: 2px;
+	content: "";
+	position: absolute;
+	z-index: 3;
+}
+
+.panel-frame[data-drop-axis="vertical"].is-drop-before::before {
+	height: 2px;
+	left: 0;
+	right: 0;
+	top: -9px;
+}
+
+.panel-frame[data-drop-axis="vertical"].is-drop-after::after {
+	bottom: -9px;
+	height: 2px;
+	left: 0;
+	right: 0;
+}
+
+.panel-frame[data-drop-axis="horizontal"].is-drop-before::before {
+	bottom: 0;
+	left: -7px;
+	top: 0;
+	width: 2px;
+}
+
+.panel-frame[data-drop-axis="horizontal"].is-drop-after::after {
+	bottom: 0;
+	right: -7px;
+	top: 0;
+	width: 2px;
+}
+
+.panel-frame__toolbar {
+	align-items: center;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: var(--shadow-s);
+	display: flex;
+	gap: 1px;
+	opacity: 0;
+	padding: 2px;
+	pointer-events: none;
+	position: absolute;
+	right: 4px;
+	top: 4px;
+	transition: opacity 0.1s ease;
+	z-index: 4;
+}
+
+.panel-frame:hover > .panel-frame__toolbar,
+.panel-frame.is-selected > .panel-frame__toolbar,
+.panel-frame__toolbar:focus-within {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+/* Only the innermost hovered frame shows a toolbar. Otherwise every ancestor
+   container would light up as the pointer moved over a nested node. */
+.panel-frame:has(.panel-frame:hover) > .panel-frame__toolbar {
+	opacity: 0;
+	pointer-events: none;
+}
+
+button.panel-icon-btn {
+	align-items: center;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	display: flex;
+	height: 22px;
+	justify-content: center;
+	padding: 0;
+	width: 22px;
+}
+
+button.panel-icon-btn:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+button.panel-icon-btn:disabled {
+	cursor: default;
+	opacity: 0.3;
+}
+
+.panel-icon,
+.panel-icon svg {
+	height: 14px;
+	width: 14px;
+}
+
+/* --- editor: add-node picker -------------------------------------------- */
+
+.panel-picker__scrim {
+	inset: 0;
+	position: fixed;
+	z-index: 20;
+}
+
+.panel-picker {
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-l);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 340px;
+	overflow: hidden;
+	padding: 4px;
+	position: absolute;
+	right: 4px;
+	top: 30px;
+	width: 250px;
+	z-index: 21;
+}
+
+/* The search box stays put while the list under it scrolls. */
+.panel-picker__search {
+	flex: 0 0 auto;
+	width: 100%;
+}
+
+.panel-picker__list {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	overflow: auto;
+}
+
+.panel-picker__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+	padding: 8px;
+	text-align: center;
+}
+
+button.panel-picker__item {
+	align-items: flex-start;
+	appearance: none;
+	background: none;
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: flex;
+	gap: 8px;
+	height: auto;
+	padding: 6px 8px;
+	text-align: left;
+	width: 100%;
+}
+
+button.panel-picker__item:hover {
+	background: var(--background-modifier-hover);
+}
+
+.panel-picker__item .panel-icon {
+	margin-top: 2px;
+}
+
+.panel-picker__text {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.panel-picker__label {
+	font-size: var(--font-ui-small);
+}
+
+.panel-picker__description {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* --- editor: inspector -------------------------------------------------- */
+
+.panel-inspector {
+	background: var(--background-secondary);
+	border-left: 1px solid var(--background-modifier-border);
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	overflow: auto;
+	width: 280px;
+}
+
+.panel-inspector__head {
+	align-items: center;
+	background: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
+	display: flex;
+	gap: 6px;
+	padding: 10px 14px;
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.panel-inspector__title {
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+}
+
+.panel-inspector__id {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	margin-left: auto;
+}
+
+.panel-inspector__empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.6;
+	padding: 16px 14px;
+}
+
+.panel-inspector__fields {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px 14px 32px;
+}
+
+/* The 外观 group: the fields every node has, split off from the ones its type
+   declares. Without the line they read as more of the same component. */
+.panel-inspector__section {
+	border-top: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	margin-top: 6px;
+	padding-top: 14px;
+}
+
+.panel-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.panel-field__label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.panel-field__hint {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.5;
+}
+
+.panel-field__input {
+	font-size: var(--font-ui-small);
+	width: 100%;
+}
+
+.panel-field__textarea {
+	font-family: var(--font-monospace);
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.panel-field__select {
+	width: 100%;
+}
+
+.panel-field__color {
+	height: 28px;
+	padding: 0;
+	width: 100%;
+}
+
+.panel-field__path {
+	display: flex;
+	gap: 4px;
+}
+
+button.panel-field__browse {
+	appearance: none;
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	color: var(--text-normal);
+	cursor: pointer;
+	flex: 0 0 auto;
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding: 4px 10px;
+}
+
+button.panel-field__browse:hover {
+	background: var(--background-modifier-active-hover);
+}
+
+/* The command id beside each name in the picker: two plugins can register the
+   same label, and the file ends up storing the id, so both belong on screen. */
+.panel-command-picker__id {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	margin-left: 10px;
+}
+
+.panel-field__slider {
+	align-items: center;
+	display: flex;
+	gap: 8px;
+}
+
+.panel-field__slider input[type="range"] {
+	flex: 1 1 auto;
+}
+
+.panel-field__sliderValue {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	min-width: 2.5em;
+	text-align: right;
+}
+
+/* --- placeholder and diagnostics ---------------------------------------- */
+
+.panel-unknown {
+	background: var(--background-secondary);
+	border: 1px dashed var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 12px 14px;
+}
+
+.panel-unknown__title {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.panel-unknown__hint {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-top: 4px;
+}
+
+.panel-error {
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-error);
+	border-radius: var(--radius-m);
+	margin: 16px 20px;
+	padding: 14px 16px;
+}
+
+.panel-error__title {
+	color: var(--text-error);
+	font-weight: 600;
+	margin-bottom: 6px;
+}
+
+.panel-error__message {
+	color: var(--text-normal);
+	margin-bottom: 10px;
+}
+
+.panel-error pre {
+	background: var(--background-primary);
+	border-radius: var(--radius-s);
+	max-height: 320px;
+	overflow: auto;
+	padding: 10px;
+	white-space: pre-wrap;
+}
+
+.panel-warnings {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin: 0 20px 20px;
+	padding: 10px 14px;
+}
+
+.panel-warnings summary {
+	cursor: pointer;
+}
+
+.panel-warnings ul {
+	margin: 8px 0 0;
+	padding-left: 1.2em;
+}
+
+/* --- a panel embedded in a note ----------------------------------------- */
+
+.panel-embed {
+	margin: 1em 0;
+}
+
+.panel-embed__body {
+	background: var(--background-primary-alt);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+/* The embed has no shell around it, so the canvas carries the whole frame. */
+.panel-embed__body .panel-canvas {
+	padding: 14px 16px;
+}
+
+.panel-embed__note {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	padding: 10px 14px;
+}
+
+/* --- narrow screens ------------------------------------------------------ */
+
+/*
+ * A phone, or a narrow split pane on a desktop.
+ *
+ * A container query rather than a media query, so it answers the width the
+ * panel actually has: dragging the split divider to 400px should tune the
+ * layout exactly like opening the same panel on a phone, and a wide window with
+ * one narrow pane should not be treated as a wide screen.
+ *
+ * Two things change shape here. A row turns into a column, and a row of cards
+ * into two columns, because a share of a 400px panel is not a width anything
+ * can live in. Everything else is the padding and the fixed sizes chosen for a
+ * full-width page, and simply too big for a palm-wide one.
+ */
+.panel-view,
+.panel-embed {
+	container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+	.panel-canvas {
+		gap: 12px;
+		padding: 12px 12px 40px;
+	}
+
+	.panel-embed__body .panel-canvas {
+		padding: 12px;
+	}
+
+	.panel-shell__bar {
+		padding: 4px 8px 4px 12px;
+	}
+
+	.panel-box {
+		padding: 12px;
+	}
+
+	/*
+	 * The inspector goes under the canvas instead of beside it.
+	 *
+	 * It is 280px wide with no give: on a 390px phone that leaves the panel a
+	 * 100px column and the inspector most of the screen, the opposite of what
+	 * editing on a phone needs. Stacked, the panel keeps the top and the
+	 * inspector takes a lower strip, and both stay usable.
+	 */
+	.panel-shell__body {
+		flex-direction: column;
+	}
+
+	.panel-inspector {
+		border-left: none;
+		border-top: 1px solid var(--background-modifier-border);
+		/* Its own height is what it keeps: the canvas beside it is the part
+		   that scrolls, so it is the canvas that gives up the space. */
+		flex: 0 0 auto;
+		max-height: 42%;
+		width: auto;
+	}
+
+	/* A 120px cover over a card whose body is two lines eats the card. */
+	.panel-card--top .panel-card__cover {
+		height: 88px;
+	}
+
+	/*
+	 * A row is a list on a phone.
+	 *
+	 * The inline slice a row child carries on a wide panel is a fraction of
+	 * the row, and a fraction of a phone is narrower than anything useful.
+	 * The 220px floor would then wrap it and leave it sitting at 220 beside
+	 * empty space. Here one child per line really should fill the width. Counts
+	 * are the exception: three stats belong on one line.
+	 */
+	.panel-stack--column > .panel-frame:not(:has(> .panel-count)) {
+		flex: 1 1 100%;
+		max-width: none;
+	}
+
+	/*
+	 * Cards go two-up instead of one per row.
+	 *
+	 * A row's 220px floor is what makes a chart or a calendar readable, but a
+	 * card is a picture and a caption: six of them one per screen is six
+	 * screens of scrolling for a page that is a launcher. Two at 160px still
+	 * leave room for a title, and `:has` keeps the rule to rows that are
+	 * actually made of cards. The profile and the hero beside it (if someone
+	 * puts them in one row) keep their full width.
+	 */
+	.panel-stack--column:has(> .panel-frame > .panel-card) > .panel-frame {
+		flex: 1 1 calc(50% - 8px);
+		max-width: none;
+		min-width: min(160px, 100%);
+	}
+
+	.panel-hero__body {
+		padding: 16px;
+	}
+
+	.panel-hero__clock {
+		font-size: 2.6em;
+	}
+
+	/* The day cells are capped at 40px so a wide card does not stretch them
+	   into bars; on a phone the cap is what makes them small, and a thumb wants
+	   the whole column. */
+	.panel-calendar__day {
+		max-width: none;
+	}
+
+	/* 9em of label on a 390px screen leaves the bar shorter than the label. */
+	.panel-chart__label {
+		flex: 0 0 5.5em;
+	}
+
+	.panel-chart__columns {
+		height: 130px;
+	}
+
+	/* The heatmap has no rules here on purpose: it sizes its own squares from the
+	   width of the box it is given, which is the only measurement that means
+	   anything for a card that is one column of a row. See `--panel-heat-cell`. */
+
+	.panel-notes__gallery {
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	}
+
+	/* A path and a title on one line need about 300px before either is worth
+	   reading. Below that the row stacks: title, then where and when. The
+	   `stretch` matters. The row aligns its items by baseline, and in a column
+	   that leaves each one shrunk to its text instead of filling the row. */
+	button.panel-notes__row {
+		align-items: stretch;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.panel-notes__row .panel-notes__name {
+		max-width: 100%;
+	}
+
+	.panel-attachments__grid {
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+	}
+
+	/* Touch targets. The hover toolbar is reached by tapping the node, so its
+	   buttons are the main way to move or delete anything on a phone, and 22px
+	   squares are a miss waiting to happen. */
+	button.panel-icon-btn {
+		height: 32px;
+		width: 32px;
+	}
+
+	.panel-icon,
+	.panel-icon svg {
+		height: 18px;
+		width: 18px;
+	}
+
+	button.panel-shell__toggle {
+		padding: 6px 14px;
+	}
+
+	/* A 27px row is a button a thumb cannot reliably hit. The checkbox itself
+	   grows too. A 16px box with a 1.5px border is hard to see, let alone aim
+	   at, on a phone. */
+	button.panel-checkin__task {
+		min-height: 40px;
+		padding: 6px 8px;
+	}
+
+	.panel-checkin__box {
+		height: 20px;
+		width: 20px;
+	}
+
+	/* Same as the check-in rows: one line of text on a 27px row is a target a
+	   thumb cannot reliably hit. */
+	button.panel-todo__task {
+		min-height: 40px;
+		padding: 6px 8px;
+	}
+
+	.panel-todo__box {
+		height: 20px;
+		width: 20px;
+	}
+
+	button.panel-notes__card {
+		max-width: 100%;
+	}
+
+	/* Same reason as the check-in rows: a list of one-line links is a list of
+	   missable targets when a finger is the pointer. */
+	button.panel-timeline__link {
+		min-height: 36px;
+	}
+
+	button.panel-attachments__item {
+		min-height: 96px;
+	}
+
+	button.panel-quote__source {
+		padding: 4px 0;
+	}
+
+	button.panel-tab {
+		padding: 8px 14px;
+	}
+
+	/* Hover does not exist on a touch screen: the persistent hover state after
+	   a tap would leave an ancestor's toolbar showing through the one below. */
+	.panel-frame:hover > .panel-frame__toolbar {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.panel-frame.is-selected > .panel-frame__toolbar {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}

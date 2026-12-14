@@ -1,0 +1,29 @@
+{
+  "name": "obsidian-panel",
+  "version": "0.1.0",
+  "description": "Composable panels for Obsidian: containers, layouts and widgets rendered from .panel files.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "check": "tsc --noEmit",
+    "build": "npm run check && node esbuild.config.mjs production",
+    "package": "node scripts/package.mjs",
+    "sync": "node scripts/sync.mjs",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "builtin-modules": "^4.0.0",
+    "esbuild": "^0.24.2",
+    "obsidian": "^1.14.4",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

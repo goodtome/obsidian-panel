@@ -1,0 +1,10 @@
+{
+  "id": "panel",
+  "name": "Panel",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.2",
+  "description": "Build home pages and dashboards from containers, layouts and widgets, saved as .panel files.",
+  "author": "feng",
+  "authorUrl": "https://github.com/goodtome",
+  "isDesktopOnly": false
+}

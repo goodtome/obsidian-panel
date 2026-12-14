@@ -22,7 +22,7 @@ Panel is not yet listed in the Obsidian community plugin directory. Until it is,
 2. Put them in `<your vault>/.obsidian/plugins/panel/`.
 3. In Obsidian, open **Settings → Community plugins**, reload the list, and enable **Panel**.
 
-You can also install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat) by adding this repository.
+You can also install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat) by adding `goodtome/obsidian-panel`.
 
 Panel works on desktop and mobile. It requires Obsidian 1.7.2 or later.
 

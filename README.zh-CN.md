@@ -22,7 +22,7 @@ Panel 还没有上架 Obsidian 社区插件目录。上架之前请手动安装�
 2. 放到 `<你的库>/.obsidian/plugins/panel/` 下。
 3. 在 Obsidian 中打开 **设置 → 第三方插件**，刷新列表，然后启用 **Panel**。
 
-也可以用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 添加本仓库来安装。
+也可以用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 添加 `goodtome/obsidian-panel` 来安装。
 
 Panel 支持桌面端和移动端，需要 Obsidian 1.7.2 或更高版本。
 
